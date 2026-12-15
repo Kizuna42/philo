@@ -43,16 +43,6 @@ int	ft_isdigit(int c)
 	return (c >= '0' && c <= '9');
 }
 
-int	ft_strlen(const char *s)
-{
-	int	len;
-
-	len = 0;
-	while (s[len])
-		len++;
-	return (len);
-}
-
 size_t	get_current_time(void)
 {
 	struct timeval	time;
@@ -62,12 +52,11 @@ size_t	get_current_time(void)
 	return (time.tv_sec * 1000 + time.tv_usec / 1000);
 }
 
-int	ft_usleep(size_t milliseconds)
+void	wait_ms(t_philo *philo, size_t milliseconds)
 {
 	size_t	start;
 
 	start = get_current_time();
-	while ((get_current_time() - start) < milliseconds)
+	while (get_current_time() - start < milliseconds && !stopped(philo))
 		usleep(500);
-	return (0);
 }

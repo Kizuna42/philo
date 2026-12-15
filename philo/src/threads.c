@@ -12,70 +12,71 @@
 
 #include "philo.h"
 
-int	thread_create(t_program *program, pthread_mutex_t *forks)
+static void	think(t_philo *philo)
 {
-	pthread_t	observer;
-	int			i;
-
-	if (pthread_create(&observer, NULL, &monitor, program->philos) != 0)
-		destroy_all("Thread creation error", program, forks);
-	i = 0;
-	while (i < program->philos[0].num_of_philos)
-	{
-		if (pthread_create(&program->philos[i].thread, NULL,
-				&philo_routine, &program->philos[i]) != 0)
-			destroy_all("Thread creation error", program, forks);
-		i++;
-	}
-	i = 0;
-	if (pthread_join(observer, NULL) != 0)
-		destroy_all("Thread join error", program, forks);
-	while (i < program->philos[0].num_of_philos)
-	{
-		if (pthread_join(program->philos[i].thread, NULL) != 0)
-			destroy_all("Thread join error", program, forks);
-		i++;
-	}
-	return (0);
+	print_message("is thinking", philo);
+	if (philo->num_of_philos % 2 == 1
+		&& philo->time_to_eat * 2 > philo->time_to_sleep)
+		wait_ms(philo, philo->time_to_eat * 2 - philo->time_to_sleep);
 }
 
-void	*philo_routine(void *pointer)
+static void	*philo_routine(void *pointer)
 {
 	t_philo	*philo;
 
 	philo = (t_philo *)pointer;
-	if (philo->id % 2 == 0)
+	if (!stopped(philo) && philo->id % 2 == 0)
 	{
-		print_message("is thinking", philo, philo->id);
-		ft_usleep(philo->time_to_eat / 2);
+		print_message("is thinking", philo);
+		wait_ms(philo, philo->time_to_eat / 2);
 	}
-	while (!check_if_dead(philo))
+	while (!stopped(philo))
 	{
 		eat(philo);
 		philo_sleep(philo);
 		think(philo);
 	}
-	return (pointer);
+	return (NULL);
 }
 
-void	*monitor(void *pointer)
+static void	start_simulation(t_program *program, int count)
+{
+	int	i;
+
+	program->start = get_current_time();
+	program->stopped = (count != program->philos->num_of_philos);
+	i = 0;
+	while (i < count)
+		program->philos[i++].last_meal = program->start;
+	pthread_mutex_unlock(&program->lock);
+	if (count == program->philos->num_of_philos)
+		monitor(program->philos);
+}
+
+int	thread_create(t_program *program)
 {
 	t_philo	*philos;
+	int		count;
+	int		status;
+	int		i;
 
-	philos = (t_philo *)pointer;
-	while (1)
+	philos = program->philos;
+	pthread_mutex_lock(&program->lock);
+	count = 0;
+	while (count < philos->num_of_philos)
 	{
-		if (check_death_and_set_flag(philos) || check_if_all_ate(philos))
+		if (pthread_create(&philos[count].thread, NULL,
+				&philo_routine, &philos[count]) != 0)
 			break ;
-		usleep(500);
+		count++;
 	}
-	return (pointer);
-}
-
-void	think(t_philo *philo)
-{
-	print_message("is thinking", philo, philo->id);
-	if (philo->num_of_philos % 2 == 1
-		&& philo->time_to_eat * 2 > philo->time_to_sleep)
-		ft_usleep(philo->time_to_eat * 2 - philo->time_to_sleep);
+	start_simulation(program, count);
+	i = 0;
+	status = (count != philos->num_of_philos);
+	while (i < count)
+	{
+		if (pthread_join(philos[i++].thread, NULL) != 0)
+			status = 2;
+	}
+	return (status);
 }

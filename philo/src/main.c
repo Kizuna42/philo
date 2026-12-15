@@ -17,13 +17,23 @@ int	main(int argc, char **argv)
 	t_program		program;
 	t_philo			philos[200];
 	pthread_mutex_t	forks[200];
+	int				status;
 
 	if (check_input(argc, argv) == 1)
 		return (1);
-	init_program(&program, philos);
-	init_forks(forks, ft_atoi(argv[1]));
-	init_philos(philos, &program, forks, argv);
-	thread_create(&program, forks);
-	destroy_all(NULL, &program, forks);
-	return (0);
+	if (init_program(&program, philos, forks, argv))
+	{
+		printf("Error: Mutex initialization failed\n");
+		return (1);
+	}
+	status = thread_create(&program);
+	if (status == 2)
+	{
+		printf("Error: Thread join failed\n");
+		return (1);
+	}
+	destroy_all(&program, forks, philos->num_of_philos);
+	if (status)
+		printf("Error: Thread creation failed\n");
+	return (status);
 }

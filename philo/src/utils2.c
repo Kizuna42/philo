@@ -12,51 +12,31 @@
 
 #include "philo.h"
 
-void	print_message(char *str, t_philo *philo, int id)
+void	print_message(char *str, t_philo *philo)
 {
-	size_t	time;
+	t_program	*program;
 
-	pthread_mutex_lock(philo->write_lock);
-	time = get_current_time() - philo->start_time;
-	if (ft_strcmp(str, "died") == 0)
-	{
-		printf("%zu %d %s\n", time, id, str);
-		pthread_mutex_unlock(philo->write_lock);
-		return ;
-	}
-	pthread_mutex_lock(philo->dead_lock);
-	if (*philo->dead == 0)
-		printf("%zu %d %s\n", time, id, str);
-	pthread_mutex_unlock(philo->dead_lock);
-	pthread_mutex_unlock(philo->write_lock);
+	program = philo->program;
+	pthread_mutex_lock(&program->lock);
+	if (!program->stopped)
+		printf("%zu %d %s\n", get_current_time() - program->start,
+			philo->id, str);
+	pthread_mutex_unlock(&program->lock);
 }
 
-int	ft_strcmp(char *s1, char *s2)
+int	stopped(t_philo *philo)
 {
-	int	i;
+	int	done;
 
-	i = 0;
-	while (s1[i] == s2[i] && s1[i] != '\0' && s2[i] != '\0')
-		i++;
-	return (s1[i] - s2[i]);
+	pthread_mutex_lock(&philo->program->lock);
+	done = philo->program->stopped;
+	pthread_mutex_unlock(&philo->program->lock);
+	return (done);
 }
 
-void	destroy_all(char *str, t_program *program, pthread_mutex_t *forks)
+void	destroy_all(t_program *program, pthread_mutex_t *forks, int count)
 {
-	int	i;
-
-	i = 0;
-	if (str)
-	{
-		printf("%s\n", str);
-		return ;
-	}
-	pthread_mutex_destroy(&program->write_lock);
-	pthread_mutex_destroy(&program->dead_lock);
-	pthread_mutex_destroy(&program->meal_lock);
-	while (i < program->philos[0].num_of_philos)
-	{
-		pthread_mutex_destroy(&forks[i]);
-		i++;
-	}
+	while (count > 0)
+		pthread_mutex_destroy(&forks[--count]);
+	pthread_mutex_destroy(&program->lock);
 }

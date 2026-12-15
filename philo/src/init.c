@@ -12,27 +12,6 @@
 
 #include "philo.h"
 
-void	init_program(t_program *program, t_philo *philos)
-{
-	program->dead_flag = 0;
-	program->philos = philos;
-	pthread_mutex_init(&program->dead_lock, NULL);
-	pthread_mutex_init(&program->meal_lock, NULL);
-	pthread_mutex_init(&program->write_lock, NULL);
-}
-
-void	init_forks(pthread_mutex_t *forks, int philo_num)
-{
-	int	i;
-
-	i = 0;
-	while (i < philo_num)
-	{
-		pthread_mutex_init(&forks[i], NULL);
-		i++;
-	}
-}
-
 static void	assign_forks(t_philo *philo, pthread_mutex_t *forks, int i)
 {
 	int	philo_num;
@@ -45,7 +24,7 @@ static void	assign_forks(t_philo *philo, pthread_mutex_t *forks, int i)
 		philo->r_fork = &forks[i - 1];
 }
 
-void	init_philos(t_philo *philos, t_program *program,
+static void	init_philos(t_philo *philos, t_program *program,
 			pthread_mutex_t *forks, char **argv)
 {
 	int	i;
@@ -54,10 +33,8 @@ void	init_philos(t_philo *philos, t_program *program,
 	while (i < ft_atoi(argv[1]))
 	{
 		philos[i].id = i + 1;
-		philos[i].eating = 0;
+		philos[i].program = program;
 		philos[i].meals_eaten = 0;
-		philos[i].start_time = get_current_time();
-		philos[i].last_meal = get_current_time();
 		philos[i].time_to_die = ft_atoi(argv[2]);
 		philos[i].time_to_eat = ft_atoi(argv[3]);
 		philos[i].time_to_sleep = ft_atoi(argv[4]);
@@ -66,11 +43,30 @@ void	init_philos(t_philo *philos, t_program *program,
 			philos[i].num_times_to_eat = ft_atoi(argv[5]);
 		else
 			philos[i].num_times_to_eat = -1;
-		philos[i].dead = &program->dead_flag;
-		philos[i].write_lock = &program->write_lock;
-		philos[i].dead_lock = &program->dead_lock;
-		philos[i].meal_lock = &program->meal_lock;
 		assign_forks(&philos[i], forks, i);
 		i++;
 	}
+}
+
+int	init_program(t_program *program, t_philo *philos,
+		pthread_mutex_t *forks, char **argv)
+{
+	int	i;
+
+	program->stopped = 0;
+	program->philos = philos;
+	if (pthread_mutex_init(&program->lock, NULL) != 0)
+		return (1);
+	i = 0;
+	while (i < ft_atoi(argv[1]))
+	{
+		if (pthread_mutex_init(&forks[i], NULL) != 0)
+		{
+			destroy_all(program, forks, i);
+			return (1);
+		}
+		i++;
+	}
+	init_philos(philos, program, forks, argv);
+	return (0);
 }

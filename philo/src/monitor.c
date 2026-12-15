@@ -12,74 +12,68 @@
 
 #include "philo.h"
 
-int	philosopher_dead(t_philo *philo, size_t time_to_die)
+static int	expired(t_philo *philo, size_t now)
 {
-	pthread_mutex_lock(philo->meal_lock);
-	if (get_current_time() - philo->last_meal >= time_to_die
-		&& philo->eating == 0)
-	{
-		pthread_mutex_unlock(philo->meal_lock);
-		return (1);
-	}
-	pthread_mutex_unlock(philo->meal_lock);
-	return (0);
-}
-
-int	check_death_and_set_flag(t_philo *philos)
-{
-	int	i;
-
-	i = 0;
-	while (i < philos[0].num_of_philos)
-	{
-		if (philosopher_dead(&philos[i], philos[i].time_to_die))
-		{
-			pthread_mutex_lock(philos[0].dead_lock);
-			*philos->dead = 1;
-			pthread_mutex_unlock(philos[0].dead_lock);
-			print_message("died", &philos[i], philos[i].id);
-			return (1);
-		}
-		i++;
-	}
-	return (0);
-}
-
-int	check_if_dead(t_philo *philos)
-{
-	pthread_mutex_lock(philos[0].dead_lock);
-	if (*philos->dead == 1)
-	{
-		pthread_mutex_unlock(philos[0].dead_lock);
-		return (1);
-	}
-	pthread_mutex_unlock(philos[0].dead_lock);
-	return (0);
-}
-
-int	check_if_all_ate(t_philo *philos)
-{
-	int	i;
-	int	finished_eating;
-
-	i = 0;
-	finished_eating = 0;
-	if (philos[0].num_times_to_eat == -1)
+	if (now - philo->last_meal < philo->time_to_die)
 		return (0);
-	while (i < philos[0].num_of_philos)
+	philo->program->stopped = 1;
+	printf("%zu %d died\n", now - philo->program->start, philo->id);
+	return (1);
+}
+
+int	begin_meal(t_philo *philo)
+{
+	t_program	*program;
+	size_t		now;
+	int			started;
+
+	program = philo->program;
+	pthread_mutex_lock(&program->lock);
+	now = get_current_time();
+	started = (!program->stopped && !expired(philo, now));
+	if (started)
 	{
-		pthread_mutex_lock(philos[i].meal_lock);
-		if (philos[i].meals_eaten >= philos[i].num_times_to_eat)
-			finished_eating++;
-		pthread_mutex_unlock(philos[i].meal_lock);
+		philo->last_meal = now;
+		printf("%zu %d is eating\n", now - program->start, philo->id);
+	}
+	pthread_mutex_unlock(&program->lock);
+	return (started);
+}
+
+static int	finished(t_philo *philos)
+{
+	int		i;
+	int		all_fed;
+	size_t	now;
+
+	if (philos->program->stopped)
+		return (1);
+	now = get_current_time();
+	all_fed = (philos->num_times_to_eat != -1);
+	i = 0;
+	while (i < philos->num_of_philos)
+	{
+		if (expired(&philos[i], now))
+			return (1);
+		if (philos[i].meals_eaten < philos[i].num_times_to_eat)
+			all_fed = 0;
 		i++;
 	}
-	if (finished_eating == philos[0].num_of_philos)
+	return (all_fed);
+}
+
+void	monitor(t_philo *philos)
+{
+	t_program	*program;
+
+	program = philos->program;
+	pthread_mutex_lock(&program->lock);
+	while (!finished(philos))
 	{
-		pthread_mutex_lock(philos[0].dead_lock);
-		*philos->dead = 1;
-		pthread_mutex_unlock(philos[0].dead_lock);
-		return (1);
+		pthread_mutex_unlock(&program->lock);
+		usleep(500);
+		pthread_mutex_lock(&program->lock);
 	}
-	return (0);
+	program->stopped = 1;
+	pthread_mutex_unlock(&program->lock);
 }
