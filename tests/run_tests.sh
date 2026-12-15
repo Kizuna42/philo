@@ -28,8 +28,13 @@ expect_error() {
 
 expect_death() {
 	local desc="$1" min="$2" max="$3"; shift 3
-	local out last t
-	out=$(timeout 10 "$PHILO" "$@")
+	local out last t rc
+	out=$(timeout 3 "$PHILO" "$@")
+	rc=$?
+	if [ "$rc" -ne 0 ]; then
+		ng "$desc (exit code $rc after death, expected prompt exit)"
+		return
+	fi
 	last=$(printf '%s\n' "$out" | tail -n 1)
 	if ! printf '%s\n' "$last" | grep -q ' died$'; then
 		ng "$desc (last line is not a death: '$last')"
@@ -117,6 +122,9 @@ expect_death "single philosopher dies" 800 810 1 800 200 200
 expect_death "4 310 200 100 dies" 310 320 4 310 200 100
 expect_death "2 philosophers 310 200 200 dies" 310 320 2 310 200 200
 expect_death "odd count 3 310 200 100 dies" 310 320 3 310 200 100
+
+expect_death "single philosopher stops without sleeping" 100 110 1 100 10000 10000
+expect_death "death interrupts the meal and staggering" 100 110 2 100 10000 10000
 
 # Simulations that must end without death
 expect_no_death_until_done "5 800 200 200 7" 5 7 5 800 200 200 7

@@ -40,7 +40,7 @@ NC = \033[0m # No Color
 
 all: $(NAME)
 
-$(NAME): $(OBJDIR) $(OBJECTS)
+$(NAME): $(OBJECTS)
 	@echo "$(YELLOW)Linking $(NAME)...$(NC)"
 	@$(CC) $(CFLAGS) $(OBJECTS) -o $(NAME)
 	@echo "$(GREEN)$(NAME) created successfully!$(NC)"
@@ -48,7 +48,7 @@ $(NAME): $(OBJDIR) $(OBJECTS)
 $(OBJDIR):
 	@mkdir -p $(OBJDIR)
 
-$(OBJDIR)/%.o: $(SRCDIR)/%.c $(INCDIR)/philo.h
+$(OBJDIR)/%.o: $(SRCDIR)/%.c $(INCDIR)/philo.h | $(OBJDIR)
 	@echo "$(YELLOW)Compiling $<...$(NC)"
 	@$(CC) $(CFLAGS) -I$(INCDIR) -c $< -o $@
 
@@ -60,6 +60,7 @@ fclean: clean
 	@echo "$(RED)Removing $(NAME)...$(NC)"
 	@$(RM) $(NAME)
 
-re: fclean all
+re: fclean
+	$(MAKE) all
 
 .PHONY: all clean fclean re

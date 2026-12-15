@@ -8,18 +8,26 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Build (make)
         run: make -C philo
 
       - name: Check no relink
         run: |
-          if make -C philo | grep -q Linking; then
+          output=$(make -C philo)
+          if grep -q Linking <<< "$output"; then
             echo "Makefile relinks unnecessarily" >&2
             exit 1
           fi
@@ -33,7 +41,7 @@ jobs:
         run: |
           cc -Wall -Wextra -Werror -g -fsanitize=thread -pthread \
             -Iphilo/include philo/src/*.c -o philo_tsan
-          for run in 1 2 3; do
+          for _ in 1 2 3; do
             ./philo_tsan 1 800 200 200 > /dev/null
             ./philo_tsan 2 410 200 200 5 > /dev/null
             ./philo_tsan 3 800 200 200 5 > /dev/null
@@ -45,9 +53,12 @@ jobs:
 
   norminette:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
       - name: Install norminette
