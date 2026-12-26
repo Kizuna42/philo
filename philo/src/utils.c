@@ -55,8 +55,16 @@ size_t	get_current_time(void)
 void	wait_ms(t_philo *philo, size_t milliseconds)
 {
 	size_t	start;
+	size_t	elapsed;
 
 	start = get_current_time();
-	while (get_current_time() - start < milliseconds && !stopped(philo))
-		usleep(500);
+	elapsed = 0;
+	while (elapsed < milliseconds && !stopped(philo))
+	{
+		if (milliseconds - elapsed > 6)
+			usleep(1000);
+		else
+			usleep(150);
+		elapsed = get_current_time() - start;
+	}
 }
